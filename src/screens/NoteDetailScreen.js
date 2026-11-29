@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import SyncStatusBadge from '../components/SyncStatusBadge';
@@ -7,7 +8,13 @@ import { useTheme } from '../hooks/useTheme';
 function formatFullDate(isoString) {
   if (!isoString) return '';
   try {
-    return new Date(isoString).toLocaleString();
+    return new Date(isoString).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   } catch {
     return '';
   }
@@ -64,9 +71,9 @@ export default function NoteDetailScreen({ route, navigation }) {
             styles.button,
             {
               backgroundColor: colors.primary,
-              borderRadius: radius.md,
+              borderRadius: radius.pill,
               paddingVertical: spacing.md,
-              paddingHorizontal: spacing.lg,
+              paddingHorizontal: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },
           ]}
@@ -96,61 +103,81 @@ export default function NoteDetailScreen({ route, navigation }) {
             backgroundColor: colors.surface,
             borderColor: colors.border,
             borderRadius: radius.lg,
-            padding: spacing.lg,
+            padding: spacing.xl,
           },
         ]}
       >
-        <Text style={[typography.title, styles.wrapText, { color: colors.text }]}>
+        <View style={[styles.metaHeader, { marginBottom: spacing.md }]}>
+          <SyncStatusBadge status={note.syncStatus} />
+          <Text style={[typography.caption, { color: colors.textMuted }]}>
+            {formatFullDate(note.updatedAt)}
+          </Text>
+        </View>
+
+        <Text style={[typography.hero, styles.wrapText, { color: colors.text }]}>
           {note.title || 'Untitled Note'}
         </Text>
 
-        <Text
-          style={[
-            typography.caption,
-            { color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
-          ]}
-        >
-          Updated: {formatFullDate(note.updatedAt)}
-        </Text>
-
-        <View style={[styles.syncRow, { marginBottom: spacing.md, gap: spacing.sm }]}>
-          <SyncStatusBadge status={note.syncStatus} />
-          {note.syncStatus === 'failed' && (
+        {note.syncStatus === 'failed' && (
+          <View
+            style={[
+              styles.failedBanner,
+              {
+                backgroundColor: colors.dangerBg,
+                borderRadius: radius.md,
+                padding: spacing.md,
+                marginTop: spacing.md,
+              },
+            ]}
+          >
+            <Text style={[typography.caption, { color: colors.danger, flex: 1 }]}>
+              {note.syncError || 'Sync failed.'}
+            </Text>
             <Pressable
               onPress={() => retrySync(note.id)}
               style={({ pressed }) => [
                 styles.retryButton,
                 {
-                  backgroundColor: colors.dangerBg,
+                  backgroundColor: colors.surface,
                   borderColor: colors.danger,
-                  borderRadius: radius.sm,
+                  borderRadius: radius.pill,
                   paddingHorizontal: spacing.md,
-                  paddingVertical: 2,
+                  paddingVertical: 4,
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}
             >
               <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
-                Retry Sync
+                Retry
               </Text>
             </Pressable>
-          )}
-        </View>
-
-        {note.syncStatus === 'failed' && Boolean(note.syncError) && (
-          <Text style={[typography.caption, { color: colors.danger, marginBottom: spacing.md }]}>
-            {note.syncError}
-          </Text>
+          </View>
         )}
 
-        <Text style={[typography.body, styles.wrapText, { color: colors.textSecondary }]}>
+        <View
+          style={[
+            styles.divider,
+            { backgroundColor: colors.border, marginVertical: spacing.lg },
+          ]}
+        />
+
+        <Text
+          style={[
+            typography.body,
+            styles.wrapText,
+            { color: colors.textSecondary, lineHeight: 24 },
+          ]}
+        >
           {note.body || 'No content'}
         </Text>
 
         {Boolean(note.imageUri) && (
           <Image
             source={{ uri: note.imageUri }}
-            style={[styles.attachedImage, { borderRadius: radius.md, marginTop: spacing.md }]}
+            style={[
+              styles.attachedImage,
+              { borderRadius: radius.md, marginTop: spacing.lg, borderColor: colors.border },
+            ]}
             resizeMode="cover"
           />
         )}
@@ -160,16 +187,17 @@ export default function NoteDetailScreen({ route, navigation }) {
             style={[
               styles.reminderCard,
               {
-                backgroundColor: colors.infoBg,
-                borderColor: colors.primary,
+                backgroundColor: colors.accentBg,
+                borderColor: colors.border,
                 borderRadius: radius.md,
                 padding: spacing.md,
-                marginTop: spacing.md,
+                marginTop: spacing.lg,
               },
             ]}
           >
+            <Ionicons name="notifications-outline" size={18} color={colors.accent} />
             <View style={styles.reminderTextWrap}>
-              <Text style={[typography.caption, { color: colors.info, fontWeight: '700' }]}>
+              <Text style={[typography.overline, { color: colors.accent }]}>
                 Reminder Scheduled
               </Text>
               <Text style={[typography.caption, { color: colors.text, marginTop: 2 }]}>
@@ -182,16 +210,16 @@ export default function NoteDetailScreen({ route, navigation }) {
                 styles.cancelReminderBtn,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.danger,
-                  borderRadius: radius.sm,
-                  paddingHorizontal: spacing.sm,
+                  borderColor: colors.border,
+                  borderRadius: radius.pill,
+                  paddingHorizontal: spacing.md,
                   paddingVertical: spacing.xs,
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}
             >
-              <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
-                Cancel
+              <Text style={[typography.caption, { color: colors.danger, fontWeight: '600' }]}>
+                Remove
               </Text>
             </Pressable>
           </View>
@@ -202,7 +230,7 @@ export default function NoteDetailScreen({ route, navigation }) {
         <Pressable
           onPress={() => navigation.navigate('NoteEditor', { noteId: note.id })}
           style={({ pressed }) => [
-            styles.button,
+            styles.actionButton,
             {
               backgroundColor: colors.primary,
               borderRadius: radius.md,
@@ -212,17 +240,20 @@ export default function NoteDetailScreen({ route, navigation }) {
             },
           ]}
         >
+          <Ionicons name="create-outline" size={17} color={colors.primaryText} />
           <Text style={[typography.body, { color: colors.primaryText, fontWeight: '600' }]}>
-            Edit
+            Edit Note
           </Text>
         </Pressable>
 
         <Pressable
           onPress={() => setConfirmingDelete(true)}
           style={({ pressed }) => [
-            styles.button,
+            styles.actionButton,
             {
-              backgroundColor: colors.dangerBg,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
               borderRadius: radius.md,
               paddingVertical: spacing.md,
               paddingHorizontal: spacing.lg,
@@ -230,6 +261,7 @@ export default function NoteDetailScreen({ route, navigation }) {
             },
           ]}
         >
+          <Ionicons name="trash-outline" size={17} color={colors.danger} />
           <Text style={[typography.body, { color: colors.danger, fontWeight: '600' }]}>
             Delete
           </Text>
@@ -245,7 +277,7 @@ export default function NoteDetailScreen({ route, navigation }) {
               borderColor: colors.danger,
               borderRadius: radius.lg,
               padding: spacing.lg,
-              marginTop: spacing.lg,
+              marginTop: spacing.md,
             },
           ]}
         >
@@ -253,7 +285,7 @@ export default function NoteDetailScreen({ route, navigation }) {
             Delete this note?
           </Text>
           <Text style={[typography.body, { color: colors.textSecondary, marginBottom: spacing.md }]}>
-            This action cannot be undone.
+            This removes the note, its local photo, and any scheduled reminder.
           </Text>
           <View style={[styles.actionsRow, { gap: spacing.sm }]}>
             <Pressable
@@ -269,7 +301,7 @@ export default function NoteDetailScreen({ route, navigation }) {
                 },
               ]}
             >
-              <Text style={[typography.body, { color: colors.primaryText, fontWeight: '600' }]}>
+              <Text style={[typography.body, { color: '#FFFFFF', fontWeight: '600' }]}>
                 Confirm Delete
               </Text>
             </Pressable>
@@ -306,12 +338,32 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
   },
+  metaHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   wrapText: {
     flexShrink: 1,
+  },
+  failedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   actionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   button: {
     alignItems: 'center',
@@ -320,23 +372,20 @@ const styles = StyleSheet.create({
   confirmCard: {
     borderWidth: 1,
   },
-  syncRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   retryButton: {
     borderWidth: 1,
   },
   attachedImage: {
     width: '100%',
     height: 240,
+    borderWidth: 1,
   },
   reminderCard: {
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
   reminderTextWrap: {
     flex: 1,

@@ -27,11 +27,12 @@ export default function SyncStatusBadge({ status }) {
           backgroundColor: palette.bg,
           borderRadius: radius.pill,
           paddingHorizontal: spacing.sm,
-          paddingVertical: 2,
+          paddingVertical: 3,
         },
       ]}
     >
-      <Text style={[typography.caption, { color: palette.fg, fontWeight: '700' }]}>
+      <View style={[styles.dot, { backgroundColor: palette.fg }]} />
+      <Text style={[typography.caption, { color: palette.fg, fontWeight: '600', fontSize: 11 }]}>
         {STATUS_LABELS[normalized]}
       </Text>
     </View>
@@ -41,5 +42,13 @@ export default function SyncStatusBadge({ status }) {
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
 });

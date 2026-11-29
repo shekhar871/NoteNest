@@ -12,15 +12,16 @@ export default function NotesStack() {
   return (
     <Stack.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
+        headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
       <Stack.Screen
         name="NotesList"
         component={NotesListScreen}
-        options={{ title: 'Notes' }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="NoteDetail"

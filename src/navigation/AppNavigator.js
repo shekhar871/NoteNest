@@ -71,13 +71,14 @@ export default function AppNavigator() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Tab.Navigator
         screenOptions={({ route }) => ({
-          headerStyle: { backgroundColor: colors.surface },
+          headerStyle: { backgroundColor: colors.background },
+          headerShadowVisible: false,
           headerTintColor: colors.text,
           tabBarStyle: {
             backgroundColor: colors.surface,
             borderTopColor: colors.border,
           },
-          tabBarActiveTintColor: colors.primary,
+          tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarIcon: ({ focused, color, size }) => {
             const iconName =

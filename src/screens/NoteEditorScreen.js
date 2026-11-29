@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
 import {
   AppState,
@@ -42,7 +43,6 @@ export default function NoteEditorScreen({ route, navigation }) {
     latestDraftRef.current = { noteId, title, body, imageUri, reminderAt };
   }, [noteId, title, body, imageUri, reminderAt]);
 
-  // Restore any matching in-progress draft on mount
   useEffect(() => {
     let active = true;
     async function restore() {
@@ -71,7 +71,6 @@ export default function NoteEditorScreen({ route, navigation }) {
     };
   }, [noteId]);
 
-  // Debounced auto-save of draft while typing or attaching
   useEffect(() => {
     if (!hydratedRef.current || skipDraftSaveRef.current) return;
     const timer = setTimeout(() => {
@@ -91,7 +90,6 @@ export default function NoteEditorScreen({ route, navigation }) {
     return () => clearTimeout(timer);
   }, [noteId, title, body, imageUri, reminderAt]);
 
-  // Immediate draft persistence when app moves to background/inactive
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'background' || nextState === 'inactive') {
@@ -136,7 +134,7 @@ export default function NoteEditorScreen({ route, navigation }) {
 
   const handleSave = async () => {
     if (!title.trim() && !body.trim() && !imageUri) {
-      setErrorMessage('Please enter a title, note body, or attach a photo before saving.');
+      setErrorMessage('Add a title, some text, or a photo before saving.');
       return;
     }
     setErrorMessage('');
@@ -186,15 +184,15 @@ export default function NoteEditorScreen({ route, navigation }) {
             style={[
               styles.banner,
               {
-                backgroundColor: colors.infoBg,
-                borderColor: colors.primary,
+                backgroundColor: colors.accentBg,
+                borderColor: colors.border,
                 borderRadius: radius.md,
                 padding: spacing.md,
                 marginBottom: spacing.md,
               },
             ]}
           >
-            <Text style={[typography.caption, { color: colors.info, flex: 1 }]}>
+            <Text style={[typography.caption, { color: colors.accent, flex: 1 }]}>
               Restored unsaved draft
             </Text>
             <Pressable onPress={handleDiscardDraft}>
@@ -224,48 +222,41 @@ export default function NoteEditorScreen({ route, navigation }) {
 
         <View
           style={[
-            styles.card,
+            styles.canvasCard,
             {
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderRadius: radius.lg,
-              padding: spacing.lg,
+              padding: spacing.xl,
             },
           ]}
         >
-          <Text style={[typography.caption, { color: colors.textMuted, marginBottom: spacing.xs }]}>
-            Title
-          </Text>
           <TextInput
             value={title}
             onChangeText={(text) => {
               setTitle(text);
               if (errorMessage) setErrorMessage('');
             }}
-            placeholder="Note title..."
+            placeholder="Title"
             placeholderTextColor={colors.textMuted}
             style={[
-              typography.heading,
+              typography.hero,
               styles.titleInput,
               {
                 color: colors.text,
-                borderBottomColor: colors.border,
-                paddingVertical: spacing.sm,
+                paddingVertical: spacing.xs,
                 marginBottom: spacing.md,
               },
             ]}
           />
 
-          <Text style={[typography.caption, { color: colors.textMuted, marginBottom: spacing.xs }]}>
-            Body
-          </Text>
           <TextInput
             value={body}
             onChangeText={(text) => {
               setBody(text);
               if (errorMessage) setErrorMessage('');
             }}
-            placeholder="Write your note here..."
+            placeholder="Start writing..."
             placeholderTextColor={colors.textMuted}
             multiline
             textAlignVertical="top"
@@ -274,16 +265,19 @@ export default function NoteEditorScreen({ route, navigation }) {
               styles.bodyInput,
               {
                 color: colors.text,
-                paddingVertical: spacing.sm,
+                lineHeight: 24,
               },
             ]}
           />
 
           {Boolean(imageUri) && (
-            <View style={{ marginTop: spacing.md }}>
+            <View style={{ marginTop: spacing.lg }}>
               <Image
                 source={{ uri: imageUri }}
-                style={[styles.attachedImage, { borderRadius: radius.md }]}
+                style={[
+                  styles.attachedImage,
+                  { borderRadius: radius.md, borderColor: colors.border },
+                ]}
                 resizeMode="cover"
               />
               <Pressable
@@ -292,7 +286,7 @@ export default function NoteEditorScreen({ route, navigation }) {
                   styles.removePhotoBtn,
                   {
                     backgroundColor: colors.dangerBg,
-                    borderRadius: radius.sm,
+                    borderRadius: radius.pill,
                     paddingVertical: spacing.xs,
                     paddingHorizontal: spacing.md,
                     marginTop: spacing.sm,
@@ -300,7 +294,7 @@ export default function NoteEditorScreen({ route, navigation }) {
                   },
                 ]}
               >
-                <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
+                <Text style={[typography.caption, { color: colors.danger, fontWeight: '600' }]}>
                   Remove Photo
                 </Text>
               </Pressable>
@@ -312,16 +306,17 @@ export default function NoteEditorScreen({ route, navigation }) {
               style={[
                 styles.reminderBanner,
                 {
-                  backgroundColor: colors.infoBg,
-                  borderColor: colors.primary,
+                  backgroundColor: colors.accentBg,
+                  borderColor: colors.border,
                   borderRadius: radius.md,
-                  padding: spacing.sm,
-                  marginTop: spacing.md,
+                  padding: spacing.md,
+                  marginTop: spacing.lg,
                 },
               ]}
             >
-              <Text style={[typography.caption, { color: colors.info, flex: 1 }]}>
-                Reminder: {new Date(reminderAt).toLocaleString()}
+              <Ionicons name="notifications-outline" size={16} color={colors.accent} />
+              <Text style={[typography.caption, { color: colors.text, flex: 1 }]}>
+                {new Date(reminderAt).toLocaleString()}
               </Text>
               <Pressable onPress={() => setReminderAt(null)}>
                 <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
@@ -345,41 +340,54 @@ export default function NoteEditorScreen({ route, navigation }) {
           },
         ]}
       >
-        <Pressable
-          onPress={() => setShowPhotoSheet(true)}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            {
-              backgroundColor: colors.surfaceAlt,
-              borderRadius: radius.md,
-              paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.md,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Text style={[typography.caption, { color: colors.text, fontWeight: '600' }]}>
-            {imageUri ? 'Change Photo' : 'Attach Photo'}
-          </Text>
-        </Pressable>
+        <View style={[styles.toolGroup, { gap: spacing.sm }]}>
+          <Pressable
+            onPress={() => setShowPhotoSheet(true)}
+            style={({ pressed }) => [
+              styles.toolButton,
+              {
+                backgroundColor: colors.surfaceAlt,
+                borderRadius: radius.pill,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.md,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="image-outline" size={16} color={colors.text} />
+            <Text style={[typography.caption, { color: colors.text, fontWeight: '600' }]}>
+              {imageUri ? 'Photo' : 'Attach'}
+            </Text>
+          </Pressable>
 
-        <Pressable
-          onPress={() => setShowReminderSheet(true)}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            {
-              backgroundColor: colors.surfaceAlt,
-              borderRadius: radius.md,
-              paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.md,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Text style={[typography.caption, { color: colors.text, fontWeight: '600' }]}>
-            {reminderAt ? 'Edit Remind' : 'Remind Me'}
-          </Text>
-        </Pressable>
+          <Pressable
+            onPress={() => setShowReminderSheet(true)}
+            style={({ pressed }) => [
+              styles.toolButton,
+              {
+                backgroundColor: reminderAt ? colors.accentBg : colors.surfaceAlt,
+                borderRadius: radius.pill,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.md,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={16}
+              color={reminderAt ? colors.accent : colors.text}
+            />
+            <Text
+              style={[
+                typography.caption,
+                { color: reminderAt ? colors.accent : colors.text, fontWeight: '600' },
+              ]}
+            >
+              Remind
+            </Text>
+          </Pressable>
+        </View>
 
         <Pressable
           onPress={handleSave}
@@ -388,9 +396,9 @@ export default function NoteEditorScreen({ route, navigation }) {
             styles.saveButton,
             {
               backgroundColor: colors.primary,
-              borderRadius: radius.md,
+              borderRadius: radius.pill,
               paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.lg,
+              paddingHorizontal: spacing.xl,
               opacity: pressed || saving ? 0.8 : 1,
             },
           ]}
@@ -431,18 +439,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  card: {
+  canvasCard: {
     borderWidth: 1,
+    minHeight: 300,
   },
   titleInput: {
-    borderBottomWidth: 1,
+    paddingHorizontal: 0,
   },
   bodyInput: {
-    minHeight: 160,
+    minHeight: 180,
+    paddingHorizontal: 0,
   },
   attachedImage: {
     width: '100%',
     height: 200,
+    borderWidth: 1,
   },
   removePhotoBtn: {
     alignSelf: 'flex-start',
@@ -458,11 +469,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
   },
-  secondaryButton: {
+  toolGroup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+  },
+  toolButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   saveButton: {
     alignItems: 'center',

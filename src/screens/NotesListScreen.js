@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,11 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NoteCard from '../components/NoteCard';
 import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
 
 export default function NotesListScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
   const {
     notes,
     loading,
@@ -43,7 +46,7 @@ export default function NotesListScreen({ navigation }) {
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={[typography.body, { color: colors.textSecondary, marginTop: spacing.md }]}>
           Loading your notes...
         </Text>
@@ -55,8 +58,54 @@ export default function NotesListScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-        <View style={[styles.topRow, { marginBottom: spacing.sm }]}>
+      <View
+        style={{
+          paddingTop: insets.top + spacing.md,
+          paddingHorizontal: spacing.lg,
+          paddingBottom: spacing.sm,
+        }}
+      >
+        <View style={[styles.headerRow, { marginBottom: spacing.md }]}>
+          <View>
+            <Text style={[typography.hero, { color: colors.text }]}>NoteNest</Text>
+            <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]}>
+              {notes.length === 1 ? '1 note' : `${notes.length} notes`}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={() => navigation.navigate('NoteEditor')}
+            style={({ pressed }) => [
+              styles.newButton,
+              {
+                backgroundColor: colors.primary,
+                borderRadius: radius.pill,
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.sm,
+                opacity: pressed ? 0.85 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="add" size={18} color={colors.primaryText} />
+            <Text style={[typography.caption, { color: colors.primaryText, fontWeight: '700' }]}>
+              New Note
+            </Text>
+          </Pressable>
+        </View>
+
+        <View
+          style={[
+            styles.searchContainer,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: radius.md,
+              paddingHorizontal: spacing.md,
+              marginBottom: spacing.sm,
+            },
+          ]}
+        >
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -66,67 +115,44 @@ export default function NotesListScreen({ navigation }) {
               styles.searchInput,
               typography.body,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
                 color: colors.text,
-                borderRadius: radius.md,
-                paddingHorizontal: spacing.md,
                 paddingVertical: spacing.sm,
-                marginRight: spacing.sm,
+                paddingHorizontal: spacing.sm,
               },
             ]}
           />
-          <Pressable
-            onPress={() => navigation.navigate('NoteEditor')}
-            style={({ pressed }) => [
-              styles.newButton,
-              {
-                backgroundColor: colors.primary,
-                borderRadius: radius.md,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <Text style={[typography.body, { color: colors.primaryText, fontWeight: '600' }]}>
-              + New
-            </Text>
-          </Pressable>
+          {Boolean(searchQuery) && (
+            <Pressable onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </Pressable>
+          )}
         </View>
 
         <View
           style={[
-            styles.settingsRow,
+            styles.settingsBar,
             {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
+              backgroundColor: colors.surfaceAlt,
               borderRadius: radius.md,
               paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              marginBottom: spacing.md,
+              paddingVertical: spacing.xs,
+              marginBottom: spacing.xs,
             },
           ]}
         >
-          <View style={styles.settingsLeft}>
-            <Text style={[typography.caption, { color: colors.textMuted, fontWeight: '700' }]}>
-              Settings
-            </Text>
-            <Text
+          <View style={styles.statusRow}>
+            <View
               style={[
-                typography.caption,
-                {
-                  color: effectiveOnline ? colors.success : colors.warning,
-                  fontWeight: '600',
-                  marginTop: 2,
-                },
+                styles.statusDot,
+                { backgroundColor: effectiveOnline ? colors.success : colors.warning },
               ]}
-            >
+            />
+            <Text style={[typography.caption, { color: colors.textSecondary, fontWeight: '600' }]}>
               {effectiveOnline
-                ? 'Network: Online'
+                ? 'Online'
                 : simulateOffline
-                  ? 'Network: Simulated Offline'
-                  : 'Network: Offline'}
+                  ? 'Simulated Offline'
+                  : 'Offline'}
             </Text>
           </View>
 
@@ -135,11 +161,11 @@ export default function NotesListScreen({ navigation }) {
             style={({ pressed }) => [
               styles.toggleBtn,
               {
-                backgroundColor: simulateOffline ? colors.warningBg : colors.surfaceAlt,
+                backgroundColor: simulateOffline ? colors.warningBg : colors.surface,
                 borderColor: simulateOffline ? colors.warning : colors.border,
-                borderRadius: radius.sm,
+                borderRadius: radius.pill,
                 paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs,
+                paddingVertical: 4,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
@@ -148,8 +174,9 @@ export default function NotesListScreen({ navigation }) {
               style={[
                 typography.caption,
                 {
-                  color: simulateOffline ? colors.warning : colors.text,
-                  fontWeight: '700',
+                  color: simulateOffline ? colors.warning : colors.textSecondary,
+                  fontWeight: '600',
+                  fontSize: 11,
                 },
               ]}
             >
@@ -164,6 +191,7 @@ export default function NotesListScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
+          paddingTop: spacing.xs,
           paddingBottom: spacing.xxl,
           flexGrow: 1,
         }}
@@ -174,24 +202,28 @@ export default function NotesListScreen({ navigation }) {
               style={({ pressed }) => [
                 styles.continueCard,
                 {
-                  backgroundColor: colors.infoBg,
-                  borderColor: colors.primary,
-                  borderRadius: radius.lg,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderLeftColor: colors.accent,
+                  borderRadius: radius.md,
                   padding: spacing.md,
                   marginBottom: spacing.lg,
                   opacity: pressed ? 0.88 : 1,
                 },
               ]}
             >
-              <Text style={[typography.caption, { color: colors.info, fontWeight: '700' }]}>
-                Continue where you left off
-              </Text>
-              <Text
-                style={[typography.heading, { color: colors.text, marginTop: spacing.xs }]}
-                numberOfLines={1}
-              >
-                {lastOpenedNote.title || 'Untitled Note'}
-              </Text>
+              <View style={styles.continueTextCol}>
+                <Text style={[typography.overline, { color: colors.accent }]}>
+                  Continue where you left off
+                </Text>
+                <Text
+                  style={[typography.heading, { color: colors.text, marginTop: 2 }]}
+                  numberOfLines={1}
+                >
+                  {lastOpenedNote.title || 'Untitled Note'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
           ) : null
         }
@@ -215,13 +247,19 @@ export default function NotesListScreen({ navigation }) {
               },
             ]}
           >
+            <Ionicons
+              name={searchQuery.trim() ? 'search-outline' : 'document-text-outline'}
+              size={32}
+              color={colors.textMuted}
+              style={{ marginBottom: spacing.sm }}
+            />
             <Text style={[typography.heading, { color: colors.text, marginBottom: spacing.xs }]}>
-              {searchQuery.trim() ? 'No matching notes' : 'No notes yet'}
+              {searchQuery.trim() ? 'No matching notes' : 'Your notebook is empty'}
             </Text>
             <Text style={[typography.body, { color: colors.textSecondary, textAlign: 'center' }]}>
               {searchQuery.trim()
-                ? 'Try a different search keyword.'
-                : 'Tap "+ New" above to write your first offline-first note.'}
+                ? 'Try searching with a different keyword.'
+                : 'Tap "New Note" above to capture your first offline-first note.'}
             </Text>
           </View>
         }
@@ -239,33 +277,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topRow: {
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  newButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  searchContainer: {
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
   searchInput: {
     flex: 1,
-    borderWidth: 1,
   },
-  newButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  settingsRow: {
-    borderWidth: 1,
+  settingsBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  settingsLeft: {
-    flex: 1,
-    marginRight: 8,
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   toggleBtn: {
     borderWidth: 1,
   },
   continueCard: {
     borderWidth: 1,
+    borderLeftWidth: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  continueTextCol: {
+    flex: 1,
+    marginRight: 8,
   },
   emptyBox: {
     borderWidth: 1,

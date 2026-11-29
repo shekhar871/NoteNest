@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -54,7 +55,7 @@ export default function DiscoverScreen() {
   if (loading && quotes.length === 0) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background, padding: spacing.lg }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={[typography.body, { color: colors.textSecondary, marginTop: spacing.md }]}>
           Loading quotes...
         </Text>
@@ -70,13 +71,19 @@ export default function DiscoverScreen() {
             styles.errorCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.danger,
+              borderColor: colors.border,
               borderRadius: radius.lg,
               padding: spacing.xl,
             },
           ]}
         >
-          <Text style={[typography.heading, { color: colors.danger, marginBottom: spacing.sm }]}>
+          <Ionicons
+            name="cloud-offline-outline"
+            size={32}
+            color={colors.danger}
+            style={{ marginBottom: spacing.sm }}
+          />
+          <Text style={[typography.heading, { color: colors.text, marginBottom: spacing.xs }]}>
             Could not load quotes
           </Text>
           <Text
@@ -93,7 +100,7 @@ export default function DiscoverScreen() {
               styles.retryButton,
               {
                 backgroundColor: colors.primary,
-                borderRadius: radius.md,
+                borderRadius: radius.pill,
                 paddingVertical: spacing.md,
                 paddingHorizontal: spacing.xl,
                 opacity: pressed ? 0.85 : 1,
@@ -127,7 +134,7 @@ export default function DiscoverScreen() {
                 styles.offlineBanner,
                 {
                   backgroundColor: colors.warningBg,
-                  borderColor: colors.warning,
+                  borderColor: colors.border,
                   borderRadius: radius.md,
                   padding: spacing.md,
                   marginBottom: spacing.md,
@@ -135,11 +142,11 @@ export default function DiscoverScreen() {
               ]}
             >
               <View style={styles.offlineBannerText}>
-                <Text style={[typography.caption, { color: colors.warning, fontWeight: '700' }]}>
+                <Text style={[typography.overline, { color: colors.warning }]}>
                   Offline copy
                 </Text>
                 <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-                  Showing cached quotes because the network request failed.
+                  Showing last saved quotes because the network request failed.
                 </Text>
               </View>
               <Pressable
@@ -148,8 +155,8 @@ export default function DiscoverScreen() {
                   styles.smallRetry,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.warning,
-                    borderRadius: radius.sm,
+                    borderColor: colors.border,
+                    borderRadius: radius.pill,
                     paddingVertical: spacing.xs,
                     paddingHorizontal: spacing.md,
                     opacity: pressed ? 0.8 : 1,
@@ -170,19 +177,26 @@ export default function DiscoverScreen() {
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
+                borderLeftColor: colors.accent,
                 borderRadius: radius.lg,
                 padding: spacing.lg,
                 marginBottom: spacing.md,
               },
             ]}
           >
-            <Text style={[typography.body, styles.quoteText, { color: colors.text }]}>
+            <Text
+              style={[
+                typography.body,
+                styles.quoteText,
+                { color: colors.text, lineHeight: 23 },
+              ]}
+            >
               &ldquo;{item.quote}&rdquo;
             </Text>
             <Text
               style={[
                 typography.caption,
-                { color: colors.textMuted, marginTop: spacing.sm, fontWeight: '600' },
+                { color: colors.textMuted, marginTop: spacing.md, fontWeight: '600' },
               ]}
             >
               — {item.author || 'Unknown'}
@@ -227,6 +241,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
+    borderLeftWidth: 3,
   },
   quoteText: {
     flexShrink: 1,

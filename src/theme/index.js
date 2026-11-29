@@ -1,43 +1,47 @@
 import { DarkTheme, DefaultTheme } from '@react-navigation/native';
 
 export const lightColors = {
-  background: '#F5F7FA',
+  background: '#F7F6F2',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF2F6',
-  text: '#111827',
-  textSecondary: '#4B5563',
-  textMuted: '#6B7280',
-  border: '#E5E7EB',
-  primary: '#2563EB',
+  surfaceAlt: '#EFECE6',
+  text: '#18181B',
+  textSecondary: '#52525B',
+  textMuted: '#71717A',
+  border: '#E4E2DC',
+  primary: '#18181B',
   primaryText: '#FFFFFF',
-  success: '#16A34A',
+  accent: '#4F46E5',
+  accentBg: '#EEF2FF',
+  success: '#15803D',
   successBg: '#DCFCE7',
-  warning: '#D97706',
+  warning: '#B45309',
   warningBg: '#FEF3C7',
-  danger: '#DC2626',
+  danger: '#B91C1C',
   dangerBg: '#FEE2E2',
-  infoBg: '#DBEAFE',
-  info: '#1D4ED8',
+  infoBg: '#EEF2FF',
+  info: '#4338CA',
 };
 
 export const darkColors = {
-  background: '#0F172A',
-  surface: '#1E293B',
-  surfaceAlt: '#334155',
-  text: '#F8FAFC',
-  textSecondary: '#CBD5E1',
-  textMuted: '#94A3B8',
-  border: '#334155',
-  primary: '#3B82F6',
-  primaryText: '#FFFFFF',
+  background: '#09090B',
+  surface: '#141417',
+  surfaceAlt: '#1E1E24',
+  text: '#FAFAFA',
+  textSecondary: '#A1A1AA',
+  textMuted: '#71717A',
+  border: '#27272A',
+  primary: '#FAFAFA',
+  primaryText: '#09090B',
+  accent: '#818CF8',
+  accentBg: '#1E1B4B',
   success: '#4ADE80',
-  successBg: '#14532D',
+  successBg: '#052E16',
   warning: '#FBBF24',
   warningBg: '#451A03',
   danger: '#F87171',
   dangerBg: '#450A0A',
-  infoBg: '#1E3A8A',
-  info: '#93C5FD',
+  infoBg: '#1E1B4B',
+  info: '#A5B4FC',
 };
 
 export const spacing = {
@@ -50,20 +54,27 @@ export const spacing = {
 };
 
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 14,
+  sm: 8,
+  md: 12,
+  lg: 16,
   pill: 999,
 };
 
 export const typography = {
+  hero: {
+    fontSize: 26,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
   title: {
     fontSize: 22,
     fontWeight: '700',
+    letterSpacing: -0.3,
   },
   heading: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '600',
+    letterSpacing: -0.2,
   },
   body: {
     fontSize: 15,
@@ -73,6 +84,12 @@ export const typography = {
   caption: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  overline: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
 };
 
@@ -88,12 +105,12 @@ export function getNavigationTheme(isDark) {
     dark: isDark,
     colors: {
       ...base.colors,
-      primary: palette.primary,
+      primary: palette.accent,
       background: palette.background,
       card: palette.surface,
       text: palette.text,
       border: palette.border,
-      notification: palette.primary,
+      notification: palette.accent,
     },
   };
 }
