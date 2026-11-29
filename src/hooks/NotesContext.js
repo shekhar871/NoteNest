@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { syncNoteToServer } from '../services/api';
+import { deletePersistedImage } from '../services/media';
 import {
   loadLastOpenedNoteId,
   loadNotes,
@@ -228,8 +229,12 @@ export function NotesProvider({ children }) {
 
   const deleteNote = useCallback(
     async (id) => {
+      const target = notesRef.current.find((item) => item.id === id);
       const nextNotes = notesRef.current.filter((item) => item.id !== id);
       await persistNotes(nextNotes);
+      if (target?.imageUri) {
+        await deletePersistedImage(target.imageUri);
+      }
       if (lastOpenedNoteId === id) {
         setLastOpenedNoteId(null);
         await saveLastOpenedNoteId(null);

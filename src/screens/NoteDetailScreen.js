@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import SyncStatusBadge from '../components/SyncStatusBadge';
 import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
@@ -123,6 +123,14 @@ export default function NoteDetailScreen({ route, navigation }) {
         <Text style={[typography.body, styles.wrapText, { color: colors.textSecondary }]}>
           {note.body || 'No content'}
         </Text>
+
+        {Boolean(note.imageUri) && (
+          <Image
+            source={{ uri: note.imageUri }}
+            style={[styles.attachedImage, { borderRadius: radius.md, marginTop: spacing.md }]}
+            resizeMode="cover"
+          />
+        )}
       </View>
 
       <View style={[styles.actionsRow, { marginTop: spacing.lg, gap: spacing.sm }]}>
@@ -253,5 +261,9 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     borderWidth: 1,
+  },
+  attachedImage: {
+    width: '100%',
+    height: 240,
   },
 });

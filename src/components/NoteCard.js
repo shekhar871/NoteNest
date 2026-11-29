@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import SyncStatusBadge from './SyncStatusBadge';
 
@@ -64,6 +64,14 @@ export default function NoteCard({ note, onPress, onRetry }) {
         </Text>
       )}
 
+      {Boolean(note.imageUri) && (
+        <Image
+          source={{ uri: note.imageUri }}
+          style={[styles.thumbnail, { borderRadius: radius.md, marginTop: spacing.sm }]}
+          resizeMode="cover"
+        />
+      )}
+
       <View style={[styles.footerRow, { marginTop: spacing.sm, gap: spacing.sm }]}>
         <SyncStatusBadge status={note.syncStatus} />
         {note.syncStatus === 'failed' && onRetry && (
@@ -116,5 +124,9 @@ const styles = StyleSheet.create({
   },
   retryBtn: {
     borderWidth: 1,
+  },
+  thumbnail: {
+    width: '100%',
+    height: 120,
   },
 });

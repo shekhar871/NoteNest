@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,8 +11,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import PhotoAttachOverlay from '../components/PhotoAttachOverlay';
 import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
+import { deletePersistedImage } from '../services/media';
 import { clearDraft, loadDraft, saveDraft } from '../services/storage';
 
 export default function NoteEditorScreen({ route, navigation }) {
@@ -22,18 +25,20 @@ export default function NoteEditorScreen({ route, navigation }) {
 
   const [title, setTitle] = useState(existingNote?.title || '');
   const [body, setBody] = useState(existingNote?.body || '');
+  const [imageUri, setImageUri] = useState(existingNote?.imageUri || null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [actionHint, setActionHint] = useState('');
+  const [showPhotoSheet, setShowPhotoSheet] = useState(false);
 
-  const latestDraftRef = useRef({ noteId, title, body });
+  const latestDraftRef = useRef({ noteId, title, body, imageUri });
   const skipDraftSaveRef = useRef(false);
   const hydratedRef = useRef(false);
 
   useEffect(() => {
-    latestDraftRef.current = { noteId, title, body };
-  }, [noteId, title, body]);
+    latestDraftRef.current = { noteId, title, body, imageUri };
+  }, [noteId, title, body, imageUri]);
 
   // Restore any matching in-progress draft on mount
   useEffect(() => {
@@ -42,10 +47,13 @@ export default function NoteEditorScreen({ route, navigation }) {
       const savedDraft = await loadDraft();
       if (!active) return;
       if (savedDraft && (savedDraft.noteId || null) === noteId) {
-        const hasContent = Boolean(savedDraft.title?.trim() || savedDraft.body?.trim());
+        const hasContent = Boolean(
+          savedDraft.title?.trim() || savedDraft.body?.trim() || savedDraft.imageUri
+        );
         if (hasContent) {
           setTitle(savedDraft.title || '');
           setBody(savedDraft.body || '');
+          setImageUri(savedDraft.imageUri || null);
           setDraftRestored(true);
         }
       }
@@ -57,11 +65,11 @@ export default function NoteEditorScreen({ route, navigation }) {
     };
   }, [noteId]);
 
-  // Debounced auto-save of draft while typing
+  // Debounced auto-save of draft while typing or attaching
   useEffect(() => {
     if (!hydratedRef.current || skipDraftSaveRef.current) return;
     const timer = setTimeout(() => {
-      if (!title.trim() && !body.trim()) {
+      if (!title.trim() && !body.trim() && !imageUri) {
         clearDraft();
         return;
       }
@@ -69,11 +77,12 @@ export default function NoteEditorScreen({ route, navigation }) {
         noteId,
         title,
         body,
+        imageUri,
         updatedAt: new Date().toISOString(),
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [noteId, title, body]);
+  }, [noteId, title, body, imageUri]);
 
   // Immediate draft persistence when app moves to background/inactive
   useEffect(() => {
@@ -81,11 +90,12 @@ export default function NoteEditorScreen({ route, navigation }) {
       if (nextState === 'background' || nextState === 'inactive') {
         if (skipDraftSaveRef.current) return;
         const current = latestDraftRef.current;
-        if (current.title.trim() || current.body.trim()) {
+        if (current.title.trim() || current.body.trim() || current.imageUri) {
           saveDraft({
             noteId: current.noteId,
             title: current.title,
             body: current.body,
+            imageUri: current.imageUri,
             updatedAt: new Date().toISOString(),
           });
         }
@@ -99,11 +109,20 @@ export default function NoteEditorScreen({ route, navigation }) {
     setDraftRestored(false);
     setTitle(existingNote?.title || '');
     setBody(existingNote?.body || '');
+    setImageUri(existingNote?.imageUri || null);
+  };
+
+  const handleRemovePhoto = async () => {
+    const oldUri = imageUri;
+    setImageUri(null);
+    if (oldUri && oldUri !== existingNote?.imageUri) {
+      await deletePersistedImage(oldUri);
+    }
   };
 
   const handleSave = async () => {
-    if (!title.trim() && !body.trim()) {
-      setErrorMessage('Please enter a title or note body before saving.');
+    if (!title.trim() && !body.trim() && !imageUri) {
+      setErrorMessage('Please enter a title, note body, or attach a photo before saving.');
       return;
     }
     setErrorMessage('');
@@ -111,9 +130,13 @@ export default function NoteEditorScreen({ route, navigation }) {
     skipDraftSaveRef.current = true;
     try {
       if (noteId && existingNote) {
+        if (existingNote.imageUri && existingNote.imageUri !== imageUri) {
+          await deletePersistedImage(existingNote.imageUri);
+        }
         await updateNote(noteId, {
           title: title.trim(),
           body: body.trim(),
+          imageUri,
           syncStatus: 'pending',
           syncError: null,
         });
@@ -121,6 +144,7 @@ export default function NoteEditorScreen({ route, navigation }) {
         await createNote({
           title,
           body,
+          imageUri,
         });
       }
       await clearDraft();
@@ -255,6 +279,34 @@ export default function NoteEditorScreen({ route, navigation }) {
               },
             ]}
           />
+
+          {Boolean(imageUri) && (
+            <View style={{ marginTop: spacing.md }}>
+              <Image
+                source={{ uri: imageUri }}
+                style={[styles.attachedImage, { borderRadius: radius.md }]}
+                resizeMode="cover"
+              />
+              <Pressable
+                onPress={handleRemovePhoto}
+                style={({ pressed }) => [
+                  styles.removePhotoBtn,
+                  {
+                    backgroundColor: colors.dangerBg,
+                    borderRadius: radius.sm,
+                    paddingVertical: spacing.xs,
+                    paddingHorizontal: spacing.md,
+                    marginTop: spacing.sm,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
+                  Remove Photo
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -271,7 +323,10 @@ export default function NoteEditorScreen({ route, navigation }) {
         ]}
       >
         <Pressable
-          onPress={() => setActionHint('Photo attachment will be enabled in Milestone 5.')}
+          onPress={() => {
+            setActionHint('');
+            setShowPhotoSheet(true);
+          }}
           style={({ pressed }) => [
             styles.secondaryButton,
             {
@@ -284,7 +339,7 @@ export default function NoteEditorScreen({ route, navigation }) {
           ]}
         >
           <Text style={[typography.caption, { color: colors.text, fontWeight: '600' }]}>
-            Attach
+            {imageUri ? 'Change Photo' : 'Attach Photo'}
           </Text>
         </Pressable>
 
@@ -325,6 +380,12 @@ export default function NoteEditorScreen({ route, navigation }) {
           </Text>
         </Pressable>
       </View>
+
+      <PhotoAttachOverlay
+        visible={showPhotoSheet}
+        onAttach={(persistedUri) => setImageUri(persistedUri)}
+        onClose={() => setShowPhotoSheet(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -349,7 +410,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   bodyInput: {
-    minHeight: 180,
+    minHeight: 160,
+  },
+  attachedImage: {
+    width: '100%',
+    height: 200,
+  },
+  removePhotoBtn: {
+    alignSelf: 'flex-start',
   },
   actionBar: {
     borderTopWidth: 1,
