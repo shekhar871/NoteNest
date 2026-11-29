@@ -13,7 +13,15 @@ import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
 
 export default function NotesListScreen({ navigation }) {
-  const { notes, loading, lastOpenedNoteId } = useNotes();
+  const {
+    notes,
+    loading,
+    lastOpenedNoteId,
+    isOnline,
+    simulateOffline,
+    toggleSimulateOffline,
+    retrySync,
+  } = useNotes();
   const { colors, spacing, radius, typography } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -43,10 +51,12 @@ export default function NotesListScreen({ navigation }) {
     );
   }
 
+  const effectiveOnline = isOnline && !simulateOffline;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-        <View style={[styles.topRow, { marginBottom: spacing.md }]}>
+        <View style={[styles.topRow, { marginBottom: spacing.sm }]}>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -81,6 +91,69 @@ export default function NotesListScreen({ navigation }) {
           >
             <Text style={[typography.body, { color: colors.primaryText, fontWeight: '600' }]}>
               + New
+            </Text>
+          </Pressable>
+        </View>
+
+        <View
+          style={[
+            styles.settingsRow,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: radius.md,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              marginBottom: spacing.md,
+            },
+          ]}
+        >
+          <View style={styles.settingsLeft}>
+            <Text style={[typography.caption, { color: colors.textMuted, fontWeight: '700' }]}>
+              Settings
+            </Text>
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color: effectiveOnline ? colors.success : colors.warning,
+                  fontWeight: '600',
+                  marginTop: 2,
+                },
+              ]}
+            >
+              {effectiveOnline
+                ? 'Network: Online'
+                : simulateOffline
+                  ? 'Network: Simulated Offline'
+                  : 'Network: Offline'}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={toggleSimulateOffline}
+            style={({ pressed }) => [
+              styles.toggleBtn,
+              {
+                backgroundColor: simulateOffline ? colors.warningBg : colors.surfaceAlt,
+                borderColor: simulateOffline ? colors.warning : colors.border,
+                borderRadius: radius.sm,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.xs,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color: simulateOffline ? colors.warning : colors.text,
+                  fontWeight: '700',
+                },
+              ]}
+            >
+              {simulateOffline ? 'Simulate offline: ON' : 'Simulate offline: OFF'}
             </Text>
           </Pressable>
         </View>
@@ -126,6 +199,7 @@ export default function NotesListScreen({ navigation }) {
           <NoteCard
             note={item}
             onPress={() => navigation.navigate('NoteDetail', { noteId: item.id })}
+            onRetry={() => retrySync(item.id)}
           />
         )}
         ListEmptyComponent={
@@ -176,6 +250,19 @@ const styles = StyleSheet.create({
   newButton: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  settingsRow: {
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  settingsLeft: {
+    flex: 1,
+    marginRight: 8,
+  },
+  toggleBtn: {
+    borderWidth: 1,
   },
   continueCard: {
     borderWidth: 1,

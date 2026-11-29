@@ -1,9 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { syncNoteToServer } from '../services/api';
 import {
   loadLastOpenedNoteId,
   loadNotes,
+  loadSimulateOffline,
   saveLastOpenedNoteId,
   saveNotes,
+  saveSimulateOffline,
 } from '../services/storage';
 
 const NotesContext = createContext(null);
@@ -16,18 +20,117 @@ export function NotesProvider({ children }) {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lastOpenedNoteId, setLastOpenedNoteId] = useState(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const [simulateOffline, setSimulateOffline] = useState(false);
 
+  const notesRef = useRef([]);
+  const isOnlineRef = useRef(true);
+  const simulateOfflineRef = useRef(false);
+  const inFlightSyncIdsRef = useRef(new Set());
+  const wasEffectiveOnlineRef = useRef(true);
+
+  useEffect(() => {
+    notesRef.current = notes;
+  }, [notes]);
+
+  useEffect(() => {
+    isOnlineRef.current = isOnline;
+  }, [isOnline]);
+
+  useEffect(() => {
+    simulateOfflineRef.current = simulateOffline;
+  }, [simulateOffline]);
+
+  const applyNotePatch = useCallback(async (id, patch) => {
+    const nextNotes = notesRef.current.map((item) =>
+      item.id === id ? { ...item, ...patch } : item
+    );
+    notesRef.current = nextNotes;
+    setNotes(nextNotes);
+    await saveNotes(nextNotes);
+  }, []);
+
+  const syncNote = useCallback(
+    async (noteId, { forceAttempt = false } = {}) => {
+      const target = notesRef.current.find((n) => n.id === noteId);
+      if (!target) return;
+      if (inFlightSyncIdsRef.current.has(noteId)) return;
+
+      // If device itself is offline and not forcing an explicit retry/demo attempt, keep pending
+      if (!isOnlineRef.current && !forceAttempt) {
+        if (target.syncStatus !== 'pending') {
+          await applyNotePatch(noteId, { syncStatus: 'pending', syncError: null });
+        }
+        return;
+      }
+
+      // If device is offline even on save, keep pending unless simulateOffline is what's blocking
+      if (!isOnlineRef.current && !simulateOfflineRef.current) {
+        await applyNotePatch(noteId, { syncStatus: 'pending', syncError: null });
+        return;
+      }
+
+      inFlightSyncIdsRef.current.add(noteId);
+      try {
+        await applyNotePatch(noteId, { syncStatus: 'syncing', syncError: null });
+        const latest = notesRef.current.find((n) => n.id === noteId) || target;
+        await syncNoteToServer(latest, { simulateOffline: simulateOfflineRef.current });
+        await applyNotePatch(noteId, { syncStatus: 'synced', syncError: null });
+      } catch (err) {
+        await applyNotePatch(noteId, {
+          syncStatus: 'failed',
+          syncError: err?.message || 'Sync failed. Tap Retry to try again.',
+        });
+      } finally {
+        inFlightSyncIdsRef.current.delete(noteId);
+      }
+    },
+    [applyNotePatch]
+  );
+
+  const syncPendingNotes = useCallback(async () => {
+    if (!isOnlineRef.current || simulateOfflineRef.current) return;
+    const candidates = notesRef.current.filter(
+      (n) => n.syncStatus === 'pending' || n.syncStatus === 'failed'
+    );
+    for (const note of candidates) {
+      if (!inFlightSyncIdsRef.current.has(note.id)) {
+        await syncNote(note.id);
+      }
+    }
+  }, [syncNote]);
+
+  // Hydrate notes, lastOpenedNoteId, and simulateOffline on startup
   useEffect(() => {
     let active = true;
     async function hydrate() {
       try {
-        const [storedNotes, storedLastId] = await Promise.all([
+        const [storedNotes, storedLastId, storedSimOffline, netState] = await Promise.all([
           loadNotes(),
           loadLastOpenedNoteId(),
+          loadSimulateOffline(),
+          NetInfo.fetch(),
         ]);
         if (!active) return;
+        const online = Boolean(netState.isConnected && netState.isInternetReachable !== false);
+        notesRef.current = storedNotes;
+        isOnlineRef.current = online;
+        simulateOfflineRef.current = storedSimOffline;
+        wasEffectiveOnlineRef.current = online && !storedSimOffline;
+
         setNotes(storedNotes);
         setLastOpenedNoteId(storedLastId);
+        setIsOnline(online);
+        setSimulateOffline(storedSimOffline);
+
+        if (online && !storedSimOffline) {
+          const pending = storedNotes.filter(
+            (n) => n.syncStatus === 'pending' || n.syncStatus === 'failed'
+          );
+          for (const item of pending) {
+            syncNote(item.id);
+          }
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -36,9 +139,41 @@ export function NotesProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncNote]);
+
+  // Listen to NetInfo connectivity changes and auto-sync when connectivity returns
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+      isOnlineRef.current = online;
+      setIsOnline(online);
+
+      const effectiveOnline = online && !simulateOfflineRef.current;
+      if (effectiveOnline && !wasEffectiveOnlineRef.current) {
+        syncPendingNotes();
+      }
+      wasEffectiveOnlineRef.current = effectiveOnline;
+    });
+    return () => unsubscribe();
+  }, [syncPendingNotes]);
+
+  const toggleSimulateOffline = useCallback(async () => {
+    const next = !simulateOfflineRef.current;
+    simulateOfflineRef.current = next;
+    setSimulateOffline(next);
+    await saveSimulateOffline(next);
+
+    const effectiveOnline = isOnlineRef.current && !next;
+    if (effectiveOnline && !wasEffectiveOnlineRef.current) {
+      wasEffectiveOnlineRef.current = true;
+      syncPendingNotes();
+    } else {
+      wasEffectiveOnlineRef.current = effectiveOnline;
+    }
+  }, [syncPendingNotes]);
 
   const persistNotes = useCallback(async (nextNotes) => {
+    notesRef.current = nextNotes;
     setNotes(nextNotes);
     await saveNotes(nextNotes);
   }, []);
@@ -58,18 +193,20 @@ export function NotesProvider({ children }) {
         syncStatus: 'pending',
         syncError: null,
       };
-      const nextNotes = [newNote, ...notes];
+      const nextNotes = [newNote, ...notesRef.current];
       await persistNotes(nextNotes);
+      // Trigger sync asynchronously so save returns immediately
+      syncNote(newNote.id, { forceAttempt: true });
       return newNote;
     },
-    [notes, persistNotes]
+    [persistNotes, syncNote]
   );
 
   const updateNote = useCallback(
     async (id, updates) => {
       const now = new Date().toISOString();
       let updated = null;
-      const nextNotes = notes.map((item) => {
+      const nextNotes = notesRef.current.map((item) => {
         if (item.id !== id) return item;
         updated = {
           ...item,
@@ -80,22 +217,25 @@ export function NotesProvider({ children }) {
       });
       if (updated) {
         await persistNotes(nextNotes);
+        if (updates.syncStatus === 'pending') {
+          syncNote(id, { forceAttempt: true });
+        }
       }
       return updated;
     },
-    [notes, persistNotes]
+    [persistNotes, syncNote]
   );
 
   const deleteNote = useCallback(
     async (id) => {
-      const nextNotes = notes.filter((item) => item.id !== id);
+      const nextNotes = notesRef.current.filter((item) => item.id !== id);
       await persistNotes(nextNotes);
       if (lastOpenedNoteId === id) {
         setLastOpenedNoteId(null);
         await saveLastOpenedNoteId(null);
       }
     },
-    [notes, lastOpenedNoteId, persistNotes]
+    [lastOpenedNoteId, persistNotes]
   );
 
   const markNoteOpened = useCallback(async (id) => {
@@ -114,11 +254,15 @@ export function NotesProvider({ children }) {
         notes,
         loading,
         lastOpenedNoteId,
+        isOnline,
+        simulateOffline,
+        toggleSimulateOffline,
         createNote,
         updateNote,
         deleteNote,
         markNoteOpened,
         getNoteById,
+        retrySync: (id) => syncNote(id, { forceAttempt: true }),
       }}
     >
       {children}

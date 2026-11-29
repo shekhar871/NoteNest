@@ -1,4 +1,4 @@
-import { loadDiscoverCache, saveDiscoverCache } from './storage';
+import { loadDiscoverCache, loadSimulateOffline, saveDiscoverCache } from './storage';
 
 export const API_ENDPOINTS = {
   QUOTES: 'https://dummyjson.com/quotes?limit=20',
@@ -7,10 +7,14 @@ export const API_ENDPOINTS = {
 
 /**
  * Fetch quotes from DummyJSON, caching successful results in AsyncStorage.
- * Falls back to the last cached result if the network request fails.
+ * Falls back to the last cached result if the network request fails or offline mode is simulated.
  */
 export async function fetchQuotes() {
   try {
+    const simulateOffline = await loadSimulateOffline();
+    if (simulateOffline) {
+      throw new Error('Simulated offline mode is enabled.');
+    }
     const response = await fetch(API_ENDPOINTS.QUOTES);
     if (!response.ok) {
       throw new Error(`Request failed with status ${response.status}`);
@@ -43,4 +47,29 @@ export async function fetchQuotes() {
       error: err?.message || 'Unable to load quotes. Check your connection.',
     };
   }
+}
+
+/**
+ * Sync a single note to JSONPlaceholder.
+ */
+export async function syncNoteToServer(note, { simulateOffline = false } = {}) {
+  if (simulateOffline) {
+    throw new Error('Simulated offline mode is enabled.');
+  }
+  const response = await fetch(API_ENDPOINTS.SYNC_POSTS, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      noteId: note.id,
+      title: note.title || 'Untitled Note',
+      body: note.body || '',
+      updatedAt: note.updatedAt,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Sync failed with status ${response.status}`);
+  }
+  return response.json();
 }

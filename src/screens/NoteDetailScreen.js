@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import SyncStatusBadge from '../components/SyncStatusBadge';
 import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
 
@@ -14,7 +15,7 @@ function formatFullDate(isoString) {
 
 export default function NoteDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, typography } = useTheme();
-  const { getNoteById, deleteNote, markNoteOpened } = useNotes();
+  const { getNoteById, deleteNote, markNoteOpened, retrySync } = useNotes();
   const noteId = route?.params?.noteId;
   const note = getNoteById(noteId);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -83,11 +84,41 @@ export default function NoteDetailScreen({ route, navigation }) {
         <Text
           style={[
             typography.caption,
-            { color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.md },
+            { color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.sm },
           ]}
         >
           Updated: {formatFullDate(note.updatedAt)}
         </Text>
+
+        <View style={[styles.syncRow, { marginBottom: spacing.md, gap: spacing.sm }]}>
+          <SyncStatusBadge status={note.syncStatus} />
+          {note.syncStatus === 'failed' && (
+            <Pressable
+              onPress={() => retrySync(note.id)}
+              style={({ pressed }) => [
+                styles.retryButton,
+                {
+                  backgroundColor: colors.dangerBg,
+                  borderColor: colors.danger,
+                  borderRadius: radius.sm,
+                  paddingHorizontal: spacing.md,
+                  paddingVertical: 2,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
+                Retry Sync
+              </Text>
+            </Pressable>
+          )}
+        </View>
+
+        {note.syncStatus === 'failed' && Boolean(note.syncError) && (
+          <Text style={[typography.caption, { color: colors.danger, marginBottom: spacing.md }]}>
+            {note.syncError}
+          </Text>
+        )}
 
         <Text style={[typography.body, styles.wrapText, { color: colors.textSecondary }]}>
           {note.body || 'No content'}
@@ -214,6 +245,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   confirmCard: {
+    borderWidth: 1,
+  },
+  syncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  retryButton: {
     borderWidth: 1,
   },
 });

@@ -108,3 +108,22 @@ export async function saveDiscoverCache(quotes) {
     })
   );
 }
+
+/**
+ * Load the simulate-offline toggle state.
+ */
+export async function loadSimulateOffline() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.SIMULATE_OFFLINE);
+    return raw === 'true';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persist the simulate-offline toggle state.
+ */
+export async function saveSimulateOffline(enabled) {
+  await AsyncStorage.setItem(STORAGE_KEYS.SIMULATE_OFFLINE, enabled ? 'true' : 'false');
+}
