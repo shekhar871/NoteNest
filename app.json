@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "NotesNest",
-    "slug": "NotesNest",
+    "name": "NoteNest",
+    "slug": "NoteNest",
+    "scheme": "notenest",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.shekhar871.notenest"
     },
     "android": {
+      "package": "com.shekhar871.notenest",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -17,6 +20,22 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#2563EB"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NoteNest accesses your photo library so you can attach images to your notes.",
+          "cameraPermission": "NoteNest uses your camera so you can take photos for your notes."
+        }
+      ]
+    ],
     "web": {
       "favicon": "./assets/favicon.png"
     }
