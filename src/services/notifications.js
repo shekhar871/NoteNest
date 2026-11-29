@@ -29,12 +29,16 @@ export function configureNotificationHandler(getActiveNoteId) {
  */
 export async function ensureNotificationChannel() {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
-    name: 'Note Reminders',
-    importance: 6, // AndroidImportance.HIGH
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#2563EB',
-  });
+  try {
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+      name: 'Note Reminders',
+      importance: 6, // AndroidImportance.HIGH
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#2563EB',
+    });
+  } catch {
+    // Expo Go on Android may reject channel creation; safe to ignore so local notifications still work
+  }
 }
 
 /**
