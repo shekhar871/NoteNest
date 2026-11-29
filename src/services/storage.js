@@ -81,3 +81,30 @@ export async function saveLastOpenedNoteId(noteId) {
   }
   await AsyncStorage.setItem(STORAGE_KEYS.LAST_OPENED_NOTE_ID, String(noteId));
 }
+
+/**
+ * Load cached Discover quotes from AsyncStorage.
+ */
+export async function loadDiscoverCache() {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.DISCOVER_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && Array.isArray(parsed.quotes) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Persist Discover quotes and timestamp to AsyncStorage.
+ */
+export async function saveDiscoverCache(quotes) {
+  await AsyncStorage.setItem(
+    STORAGE_KEYS.DISCOVER_CACHE,
+    JSON.stringify({
+      quotes,
+      cachedAt: new Date().toISOString(),
+    })
+  );
+}
