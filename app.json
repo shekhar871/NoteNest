@@ -34,7 +34,8 @@
           "photosPermission": "NoteNest accesses your photo library so you can attach images to your notes.",
           "cameraPermission": "NoteNest uses your camera so you can take photos for your notes."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "web": {
       "favicon": "./assets/favicon.png"
