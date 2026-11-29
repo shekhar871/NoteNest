@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import PhotoAttachOverlay from '../components/PhotoAttachOverlay';
+import ReminderPickerOverlay from '../components/ReminderPickerOverlay';
 import { useNotes } from '../hooks/NotesContext';
 import { useTheme } from '../hooks/useTheme';
 import { deletePersistedImage } from '../services/media';
@@ -26,19 +27,20 @@ export default function NoteEditorScreen({ route, navigation }) {
   const [title, setTitle] = useState(existingNote?.title || '');
   const [body, setBody] = useState(existingNote?.body || '');
   const [imageUri, setImageUri] = useState(existingNote?.imageUri || null);
+  const [reminderAt, setReminderAt] = useState(existingNote?.reminderAt || null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [saving, setSaving] = useState(false);
-  const [actionHint, setActionHint] = useState('');
   const [showPhotoSheet, setShowPhotoSheet] = useState(false);
+  const [showReminderSheet, setShowReminderSheet] = useState(false);
 
-  const latestDraftRef = useRef({ noteId, title, body, imageUri });
+  const latestDraftRef = useRef({ noteId, title, body, imageUri, reminderAt });
   const skipDraftSaveRef = useRef(false);
   const hydratedRef = useRef(false);
 
   useEffect(() => {
-    latestDraftRef.current = { noteId, title, body, imageUri };
-  }, [noteId, title, body, imageUri]);
+    latestDraftRef.current = { noteId, title, body, imageUri, reminderAt };
+  }, [noteId, title, body, imageUri, reminderAt]);
 
   // Restore any matching in-progress draft on mount
   useEffect(() => {
@@ -48,12 +50,16 @@ export default function NoteEditorScreen({ route, navigation }) {
       if (!active) return;
       if (savedDraft && (savedDraft.noteId || null) === noteId) {
         const hasContent = Boolean(
-          savedDraft.title?.trim() || savedDraft.body?.trim() || savedDraft.imageUri
+          savedDraft.title?.trim() ||
+            savedDraft.body?.trim() ||
+            savedDraft.imageUri ||
+            savedDraft.reminderAt
         );
         if (hasContent) {
           setTitle(savedDraft.title || '');
           setBody(savedDraft.body || '');
           setImageUri(savedDraft.imageUri || null);
+          setReminderAt(savedDraft.reminderAt || null);
           setDraftRestored(true);
         }
       }
@@ -69,7 +75,7 @@ export default function NoteEditorScreen({ route, navigation }) {
   useEffect(() => {
     if (!hydratedRef.current || skipDraftSaveRef.current) return;
     const timer = setTimeout(() => {
-      if (!title.trim() && !body.trim() && !imageUri) {
+      if (!title.trim() && !body.trim() && !imageUri && !reminderAt) {
         clearDraft();
         return;
       }
@@ -78,11 +84,12 @@ export default function NoteEditorScreen({ route, navigation }) {
         title,
         body,
         imageUri,
+        reminderAt,
         updatedAt: new Date().toISOString(),
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [noteId, title, body, imageUri]);
+  }, [noteId, title, body, imageUri, reminderAt]);
 
   // Immediate draft persistence when app moves to background/inactive
   useEffect(() => {
@@ -90,12 +97,18 @@ export default function NoteEditorScreen({ route, navigation }) {
       if (nextState === 'background' || nextState === 'inactive') {
         if (skipDraftSaveRef.current) return;
         const current = latestDraftRef.current;
-        if (current.title.trim() || current.body.trim() || current.imageUri) {
+        if (
+          current.title.trim() ||
+          current.body.trim() ||
+          current.imageUri ||
+          current.reminderAt
+        ) {
           saveDraft({
             noteId: current.noteId,
             title: current.title,
             body: current.body,
             imageUri: current.imageUri,
+            reminderAt: current.reminderAt,
             updatedAt: new Date().toISOString(),
           });
         }
@@ -110,6 +123,7 @@ export default function NoteEditorScreen({ route, navigation }) {
     setTitle(existingNote?.title || '');
     setBody(existingNote?.body || '');
     setImageUri(existingNote?.imageUri || null);
+    setReminderAt(existingNote?.reminderAt || null);
   };
 
   const handleRemovePhoto = async () => {
@@ -137,6 +151,7 @@ export default function NoteEditorScreen({ route, navigation }) {
           title: title.trim(),
           body: body.trim(),
           imageUri,
+          reminderAt,
           syncStatus: 'pending',
           syncError: null,
         });
@@ -145,6 +160,7 @@ export default function NoteEditorScreen({ route, navigation }) {
           title,
           body,
           imageUri,
+          reminderAt,
         });
       }
       await clearDraft();
@@ -203,23 +219,6 @@ export default function NoteEditorScreen({ route, navigation }) {
             ]}
           >
             <Text style={[typography.caption, { color: colors.danger }]}>{errorMessage}</Text>
-          </View>
-        )}
-
-        {Boolean(actionHint) && (
-          <View
-            style={[
-              styles.banner,
-              {
-                backgroundColor: colors.surfaceAlt,
-                borderColor: colors.border,
-                borderRadius: radius.md,
-                padding: spacing.md,
-                marginBottom: spacing.md,
-              },
-            ]}
-          >
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>{actionHint}</Text>
           </View>
         )}
 
@@ -307,6 +306,30 @@ export default function NoteEditorScreen({ route, navigation }) {
               </Pressable>
             </View>
           )}
+
+          {Boolean(reminderAt) && (
+            <View
+              style={[
+                styles.reminderBanner,
+                {
+                  backgroundColor: colors.infoBg,
+                  borderColor: colors.primary,
+                  borderRadius: radius.md,
+                  padding: spacing.sm,
+                  marginTop: spacing.md,
+                },
+              ]}
+            >
+              <Text style={[typography.caption, { color: colors.info, flex: 1 }]}>
+                Reminder: {new Date(reminderAt).toLocaleString()}
+              </Text>
+              <Pressable onPress={() => setReminderAt(null)}>
+                <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
+                  Clear
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -323,10 +346,7 @@ export default function NoteEditorScreen({ route, navigation }) {
         ]}
       >
         <Pressable
-          onPress={() => {
-            setActionHint('');
-            setShowPhotoSheet(true);
-          }}
+          onPress={() => setShowPhotoSheet(true)}
           style={({ pressed }) => [
             styles.secondaryButton,
             {
@@ -344,7 +364,7 @@ export default function NoteEditorScreen({ route, navigation }) {
         </Pressable>
 
         <Pressable
-          onPress={() => setActionHint('Reminders will be enabled in Milestone 6.')}
+          onPress={() => setShowReminderSheet(true)}
           style={({ pressed }) => [
             styles.secondaryButton,
             {
@@ -357,7 +377,7 @@ export default function NoteEditorScreen({ route, navigation }) {
           ]}
         >
           <Text style={[typography.caption, { color: colors.text, fontWeight: '600' }]}>
-            Remind
+            {reminderAt ? 'Edit Remind' : 'Remind Me'}
           </Text>
         </Pressable>
 
@@ -385,6 +405,14 @@ export default function NoteEditorScreen({ route, navigation }) {
         visible={showPhotoSheet}
         onAttach={(persistedUri) => setImageUri(persistedUri)}
         onClose={() => setShowPhotoSheet(false)}
+      />
+
+      <ReminderPickerOverlay
+        visible={showReminderSheet}
+        currentReminderAt={reminderAt}
+        onSelectReminder={(date) => setReminderAt(date.toISOString())}
+        onClearReminder={() => setReminderAt(null)}
+        onClose={() => setShowReminderSheet(false)}
       />
     </KeyboardAvoidingView>
   );
@@ -418,6 +446,13 @@ const styles = StyleSheet.create({
   },
   removePhotoBtn: {
     alignSelf: 'flex-start',
+  },
+  reminderBanner: {
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   actionBar: {
     borderTopWidth: 1,

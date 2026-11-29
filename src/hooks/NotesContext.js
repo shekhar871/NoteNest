@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { syncNoteToServer } from '../services/api';
 import { deletePersistedImage } from '../services/media';
+import { cancelNoteReminder, scheduleNoteReminder } from '../services/notifications';
 import {
   loadLastOpenedNoteId,
   loadNotes,
@@ -29,6 +30,7 @@ export function NotesProvider({ children }) {
   const simulateOfflineRef = useRef(false);
   const inFlightSyncIdsRef = useRef(new Set());
   const wasEffectiveOnlineRef = useRef(true);
+  const activeViewingNoteIdRef = useRef(null);
 
   useEffect(() => {
     notesRef.current = notes;
@@ -180,10 +182,25 @@ export function NotesProvider({ children }) {
   }, []);
 
   const createNote = useCallback(
-    async ({ title, body, imageUri = null, reminderAt = null, notificationId = null }) => {
+    async ({ title, body, imageUri = null, reminderAt = null }) => {
       const now = new Date().toISOString();
+      const id = generateNoteId();
+      let notificationId = null;
+      if (reminderAt && new Date(reminderAt).getTime() > Date.now()) {
+        try {
+          notificationId = await scheduleNoteReminder({
+            noteId: id,
+            title: title.trim(),
+            body: body.trim(),
+            triggerDate: new Date(reminderAt),
+          });
+        } catch {
+          notificationId = null;
+        }
+      }
+
       const newNote = {
-        id: generateNoteId(),
+        id,
         title: title.trim(),
         body: body.trim(),
         imageUri,
@@ -205,6 +222,32 @@ export function NotesProvider({ children }) {
 
   const updateNote = useCallback(
     async (id, updates) => {
+      const existing = notesRef.current.find((item) => item.id === id);
+      if (!existing) return null;
+
+      let nextNotificationId = existing.notificationId;
+      let nextReminderAt =
+        updates.reminderAt !== undefined ? updates.reminderAt : existing.reminderAt;
+
+      if (updates.reminderAt !== undefined && updates.reminderAt !== existing.reminderAt) {
+        if (existing.notificationId) {
+          await cancelNoteReminder(existing.notificationId);
+          nextNotificationId = null;
+        }
+        if (updates.reminderAt && new Date(updates.reminderAt).getTime() > Date.now()) {
+          try {
+            nextNotificationId = await scheduleNoteReminder({
+              noteId: id,
+              title: (updates.title ?? existing.title).trim(),
+              body: (updates.body ?? existing.body).trim(),
+              triggerDate: new Date(updates.reminderAt),
+            });
+          } catch {
+            nextNotificationId = null;
+          }
+        }
+      }
+
       const now = new Date().toISOString();
       let updated = null;
       const nextNotes = notesRef.current.map((item) => {
@@ -212,6 +255,8 @@ export function NotesProvider({ children }) {
         updated = {
           ...item,
           ...updates,
+          reminderAt: nextReminderAt,
+          notificationId: nextNotificationId,
           updatedAt: updates.updatedAt || now,
         };
         return updated;
@@ -227,6 +272,18 @@ export function NotesProvider({ children }) {
     [persistNotes, syncNote]
   );
 
+  const clearNoteReminder = useCallback(
+    async (id) => {
+      const existing = notesRef.current.find((item) => item.id === id);
+      if (!existing) return;
+      if (existing.notificationId) {
+        await cancelNoteReminder(existing.notificationId);
+      }
+      await applyNotePatch(id, { reminderAt: null, notificationId: null });
+    },
+    [applyNotePatch]
+  );
+
   const deleteNote = useCallback(
     async (id) => {
       const target = notesRef.current.find((item) => item.id === id);
@@ -234,6 +291,9 @@ export function NotesProvider({ children }) {
       await persistNotes(nextNotes);
       if (target?.imageUri) {
         await deletePersistedImage(target.imageUri);
+      }
+      if (target?.notificationId) {
+        await cancelNoteReminder(target.notificationId);
       }
       if (lastOpenedNoteId === id) {
         setLastOpenedNoteId(null);
@@ -253,6 +313,12 @@ export function NotesProvider({ children }) {
     [notes]
   );
 
+  const setActiveViewingNoteId = useCallback((id) => {
+    activeViewingNoteIdRef.current = id || null;
+  }, []);
+
+  const getActiveViewingNoteId = useCallback(() => activeViewingNoteIdRef.current, []);
+
   return (
     <NotesContext.Provider
       value={{
@@ -265,8 +331,11 @@ export function NotesProvider({ children }) {
         createNote,
         updateNote,
         deleteNote,
+        clearNoteReminder,
         markNoteOpened,
         getNoteById,
+        setActiveViewingNoteId,
+        getActiveViewingNoteId,
         retrySync: (id) => syncNote(id, { forceAttempt: true }),
       }}
     >

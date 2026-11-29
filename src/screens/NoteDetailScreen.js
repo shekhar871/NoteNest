@@ -15,7 +15,14 @@ function formatFullDate(isoString) {
 
 export default function NoteDetailScreen({ route, navigation }) {
   const { colors, spacing, radius, typography } = useTheme();
-  const { getNoteById, deleteNote, markNoteOpened, retrySync } = useNotes();
+  const {
+    getNoteById,
+    deleteNote,
+    clearNoteReminder,
+    markNoteOpened,
+    retrySync,
+    setActiveViewingNoteId,
+  } = useNotes();
   const noteId = route?.params?.noteId;
   const note = getNoteById(noteId);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -25,6 +32,22 @@ export default function NoteDetailScreen({ route, navigation }) {
       markNoteOpened(note.id);
     }
   }, [note?.id, markNoteOpened]);
+
+  useEffect(() => {
+    if (!note?.id) return undefined;
+    setActiveViewingNoteId(note.id);
+    const unsubFocus = navigation.addListener('focus', () => {
+      setActiveViewingNoteId(note.id);
+    });
+    const unsubBlur = navigation.addListener('blur', () => {
+      setActiveViewingNoteId(null);
+    });
+    return () => {
+      unsubFocus();
+      unsubBlur();
+      setActiveViewingNoteId(null);
+    };
+  }, [note?.id, navigation, setActiveViewingNoteId]);
 
   if (!note) {
     return (
@@ -130,6 +153,48 @@ export default function NoteDetailScreen({ route, navigation }) {
             style={[styles.attachedImage, { borderRadius: radius.md, marginTop: spacing.md }]}
             resizeMode="cover"
           />
+        )}
+
+        {Boolean(note.reminderAt) && (
+          <View
+            style={[
+              styles.reminderCard,
+              {
+                backgroundColor: colors.infoBg,
+                borderColor: colors.primary,
+                borderRadius: radius.md,
+                padding: spacing.md,
+                marginTop: spacing.md,
+              },
+            ]}
+          >
+            <View style={styles.reminderTextWrap}>
+              <Text style={[typography.caption, { color: colors.info, fontWeight: '700' }]}>
+                Reminder Scheduled
+              </Text>
+              <Text style={[typography.caption, { color: colors.text, marginTop: 2 }]}>
+                {formatFullDate(note.reminderAt)}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => clearNoteReminder(note.id)}
+              style={({ pressed }) => [
+                styles.cancelReminderBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.danger,
+                  borderRadius: radius.sm,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.xs,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Text style={[typography.caption, { color: colors.danger, fontWeight: '700' }]}>
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
         )}
       </View>
 
@@ -265,5 +330,18 @@ const styles = StyleSheet.create({
   attachedImage: {
     width: '100%',
     height: 240,
+  },
+  reminderCard: {
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  reminderTextWrap: {
+    flex: 1,
+  },
+  cancelReminderBtn: {
+    borderWidth: 1,
   },
 });
